@@ -88,7 +88,10 @@ class Advent:
 			lines = self._read_lines(filename)
 			if len(lines) != 1:
 				raise ValueError(f"{filename} must contain exactly one line, got {len(lines)}.")
-			return int(lines[0].strip())
+			try:
+				return int(lines[0].strip())
+			except ValueError:
+				return lines[0].strip()
 		except FileNotFoundError:
 			pass
 
