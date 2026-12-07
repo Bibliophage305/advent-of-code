@@ -35,11 +35,7 @@ class Solver(advent.Advent):
 		return square
 
 	def square_to_locations(self, square):
-		return {
-			val: (r_i, c_i)
-			for r_i, row in enumerate(square)
-			for c_i, val in enumerate(row)
-        }
+		return {val: (r_i, c_i) for r_i, row in enumerate(square) for c_i, val in enumerate(row)}
 
 	def part_1(self, square):
 		return square[len(square) // 2][len(square) // 2]
