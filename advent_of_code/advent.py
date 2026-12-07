@@ -102,7 +102,10 @@ class Advent:
 			raise FileNotFoundError(f"Could not load test solution for part {part}.") from exc
 
 		self._write_text(filename, str(solution))
-		return int(solution)
+		try:
+			return int(solution)
+		except ValueError:
+			return solution
 
 	# ----------------------------------------------------------------------
 	# Running tests and solutions
