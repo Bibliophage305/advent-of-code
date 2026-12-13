@@ -373,10 +373,7 @@ class Solver(advent.Advent):
 		sys.setrecursionlimit(len(grid) * len(grid[0]) + 100)
 
 		path = self.find_hamiltonian_cycle(
-			grid,
-			self.find_final_path_length(grid),
-			[start],
-			self.find_path_cells(grid)
+			grid, self.find_final_path_length(grid), [start], self.find_path_cells(grid)
 		)
 
 		path.append(path[1])
