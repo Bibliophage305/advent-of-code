@@ -70,11 +70,10 @@ class Solver(advent.Advent):
 				],
 			)
 			while True:
-				min_steps_to_take, steps_taken, curr = heapq.heappop(to_visit)
+				_, steps_taken, curr = heapq.heappop(to_visit)
 				if curr in seen:
 					continue
 				seen.add(curr)
-				print(min_steps_to_take, steps_taken, curr, end_cells)
 				if curr == end_cells:
 					product *= steps_taken
 					break
