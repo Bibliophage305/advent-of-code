@@ -1,3 +1,5 @@
+import math
+
 import advent
 
 
@@ -15,6 +17,13 @@ class Solver(advent.Advent):
 			return True
 
 		return f
+
+	def condition_to_intervals(self, condition_str):
+		_, op, r = condition_str.split()
+		r = int(r)
+		if op == "<":
+			return (-math.inf, r - 1), (r, math.inf)
+		return (r + 1, math.inf), (-math.inf, r)
 
 	def line_to_function(self, line):
 		def f(x):
@@ -39,6 +48,41 @@ class Solver(advent.Advent):
 			else f"acc = {left_operand} {op} acc"
 		)
 
+	def merge(self, intervals):
+		intervals.sort()
+		result = []
+
+		for lo, hi in intervals:
+			if result and lo <= result[-1][1] + 1:
+				result[-1] = (result[-1][0], max(result[-1][1], hi))
+			else:
+				result.append((lo, hi))
+
+		return result
+
+	def map_interval(self, f, lo, hi):
+		a, b = f(lo), f(hi)
+		return (a, b) if a <= b else (b, a)
+
+	def intersect(self, a, b):
+		lo, hi = max(a[0], b[0]), min(a[1], b[1])
+		return (lo, hi) if lo <= hi else None
+
+	def find_new_intervals(self, intervals, line):
+		equation, condition_str = line.split(" if ")
+		true_range, false_range = self.condition_to_intervals(condition_str)
+		inverse_function = self.line_to_function(self.line_inverse(equation))
+		new_intervals = []
+		for lo, hi in intervals:
+			pre = self.map_interval(inverse_function, lo, hi)
+			piece = self.intersect(pre, true_range)
+			if piece:
+				new_intervals.append(piece)
+			piece = self.intersect((lo, hi), false_range)
+			if piece:
+				new_intervals.append(piece)
+		return self.merge(new_intervals)
+
 	def part_1(self, data):
 		x = 2026
 		for line in data:
@@ -46,21 +90,13 @@ class Solver(advent.Advent):
 		return x
 
 	def part_2(self, data):
-		x = {2026}
+		intervals = [(2026, 2026)]
 		for i, line in enumerate(reversed(data)):
-			print(f"{i}/{len(data)}, {len(x)}")
 			if "if" not in line:
-				x = set(map(self.line_to_function(self.line_inverse(line)), x))
+				f = self.line_to_function(self.line_inverse(line))
+				intervals = self.merge(
+					[self.map_interval(f, lo, hi) for lo, hi in intervals]
+				)
 			else:
-				new_values = set()
-				equation, condition_str = line.split(" if ")
-				condition = self.condition_to_function(condition_str)
-				inverse_function = self.line_to_function(self.line_inverse(equation))
-				for a in x:
-					inverse_if_condition = inverse_function(a)
-					if condition(inverse_if_condition):
-						new_values.add(inverse_if_condition)
-					if not condition(a):
-						new_values.add(a)
-				x = new_values
-		return len(x)
+				intervals = self.find_new_intervals(intervals, line)
+		return sum(hi - lo + 1 for lo, hi in intervals)
