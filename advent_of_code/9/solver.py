@@ -1,12 +1,6 @@
-import sys
 from collections import deque
 
 import advent
-
-
-class ImpossibleGridException(Exception):
-	pass
-
 
 OPENINGS = {
 	"|": {"U", "D"},
@@ -16,14 +10,14 @@ OPENINGS = {
 	"L": {"U", "R"},
 	"J": {"U", "L"},
 }
-
-PIPE_FOR_DIRECTIONS = {
-	(True, True, False, False): "|",
-	(True, False, True, False): "J",
-	(True, False, False, True): "L",
-	(False, True, True, False): "7",
-	(False, True, False, True): "F",
-	(False, False, True, True): "-",
+DIRS = {"U": (-1, 0), "D": (1, 0), "L": (0, -1), "R": (0, 1)}
+PIPE_FOR = {
+	frozenset("UD"): "|",
+	frozenset("LR"): "-",
+	frozenset("DR"): "F",
+	frozenset("DL"): "7",
+	frozenset("UR"): "L",
+	frozenset("UL"): "J",
 }
 
 
@@ -45,165 +39,84 @@ class Solver(advent.Advent):
 			(r, c) for r, row in enumerate(grid) for c, cell in enumerate(row) if cell not in "#."
 		)
 
-	def set_cell(self, grid, r, c, value, trail):
-		old_value = grid[r][c]
-
-		if old_value != value:
-			trail.append((r, c, old_value))
-			grid[r][c] = value
-
-	def remove_unfilled(self, unfilled_cells, cell, unfilled_trail):
-		if cell in unfilled_cells:
-			unfilled_trail.append(cell)
-			unfilled_cells.remove(cell)
-
-	def rollback(
-		self,
-		grid,
-		unfilled_cells,
-		trail,
-		unfilled_trail,
-		grid_mark,
-		unfilled_mark,
-	):
-		while len(trail) > grid_mark:
-			r, c, old_value = trail.pop()
-			grid[r][c] = old_value
-
-		while len(unfilled_trail) > unfilled_mark:
-			unfilled_cells.add(unfilled_trail.pop())
-
-	def path_exists_to_every_unvisited_cell(self, grid, path, final_path_cells):
-		cells_to_check = final_path_cells - set(path)
-		cells_to_check.add(path[-1])
-		seen = set()
-		stack = [path[-1]]
-		while stack:
-			r, c = stack.pop()
-			if (r, c) in seen:
-				continue
-			seen.add((r, c))
-
-			connected = []
-
-			if r > 0 and grid[r][c] in "L|J." and grid[r - 1][c] in "F7|.":
-				connected.append((r - 1, c))
-
-			if r < len(grid) - 1 and grid[r][c] in "F7|." and grid[r + 1][c] in "LJ|.":
-				connected.append((r + 1, c))
-
-			if c > 0 and grid[r][c] in "J-7." and grid[r][c - 1] in "FL-.":
-				connected.append((r, c - 1))
-
-			if c < len(grid[0]) - 1 and grid[r][c] in "FL-." and grid[r][c + 1] in "J7-.":
-				connected.append((r, c + 1))
-
-			for cell in connected:
-				if cell in cells_to_check and cell not in seen:
-					stack.append(cell)
-
-		return seen == cells_to_check
-
-	def fill_with_certain(
-		self,
-		grid,
-		unfilled_cells=None,
-		trail=None,
-		unfilled_trail=None,
-		initial_cells=None,
-	):
-		if unfilled_cells is None:
-			unfilled_cells = self.find_unfilled_cells(grid)
-
-		if trail is None:
-			trail = []
-
-		if unfilled_trail is None:
-			unfilled_trail = []
-
-		rows = len(grid)
-		cols = len(grid[0])
-
-		if initial_cells is None:
-			initial_cells = unfilled_cells
-
-		to_explore = deque()
-		queued = set()
-
-		def enqueue(r, c):
-			cell = (r, c)
-
-			if cell in unfilled_cells and cell not in queued:
-				queued.add(cell)
-				to_explore.append(cell)
-
-		for r, c in initial_cells:
-			enqueue(r, c)
-
+	def fill_with_certain(self, grid):
+		unfilled_cells = self.find_unfilled_cells(grid)
+		to_explore = deque(unfilled_cells)
 		while to_explore:
-			r, c = to_explore.popleft()
-			queued.discard((r, c))
+			r_i, c_i = to_explore.popleft()
+			if (r_i, c_i) not in unfilled_cells:
+				continue
+			needs_up_neighbour = r_i > 0 and grid[r_i - 1][c_i] in "F7|"
+			needs_down_neighbour = r_i < len(grid) - 1 and grid[r_i + 1][c_i] in "LJ|"
+			needs_left_neighbour = c_i > 0 and grid[r_i][c_i - 1] in "FL-"
+			needs_right_neighbour = c_i < len(grid[0]) - 1 and grid[r_i][c_i + 1] in "J7-"
 
-			if (r, c) not in unfilled_cells:
+			if (
+				needs_up_neighbour
+				+ needs_down_neighbour
+				+ needs_left_neighbour
+				+ needs_right_neighbour
+				== 2
+			):
+				unfilled_cells.discard((r_i, c_i))
+				grid[r_i][c_i] = {
+					(True, True, False, False): "|",
+					(True, False, True, False): "J",
+					(True, False, False, True): "L",
+					(False, True, True, False): "7",
+					(False, True, False, True): "F",
+					(False, False, True, True): "-",
+				}[
+					(
+						needs_up_neighbour,
+						needs_down_neighbour,
+						needs_left_neighbour,
+						needs_right_neighbour,
+					)
+				]
+				if r_i > 0 and (r_i - 1, c_i) in unfilled_cells:
+					to_explore.append((r_i - 1, c_i))
+				if r_i < len(grid) - 1 and (r_i + 1, c_i) in unfilled_cells:
+					to_explore.append((r_i + 1, c_i))
+				if c_i > 0 and (r_i, c_i - 1) in unfilled_cells:
+					to_explore.append((r_i, c_i - 1))
+				if c_i < len(grid[0]) - 1 and (r_i, c_i + 1) in unfilled_cells:
+					to_explore.append((r_i, c_i + 1))
 				continue
 
-			needs_up = r > 0 and grid[r - 1][c] in "F7|"
-			needs_down = r < rows - 1 and grid[r + 1][c] in "LJ|"
-			needs_left = c > 0 and grid[r][c - 1] in "FL-"
-			needs_right = c < cols - 1 and grid[r][c + 1] in "J7-"
+			has_up_neighbour = r_i > 0 and grid[r_i - 1][c_i] in ".F7|"
+			has_down_neighbour = r_i < len(grid) - 1 and grid[r_i + 1][c_i] in ".LJ|"
+			has_left_neighbour = c_i > 0 and grid[r_i][c_i - 1] in ".FL-"
+			has_right_neighbour = c_i < len(grid[0]) - 1 and grid[r_i][c_i + 1] in ".J7-"
 
-			needs = (
-				needs_up,
-				needs_down,
-				needs_left,
-				needs_right,
-			)
-
-			needs_count = sum(needs)
-
-			if needs_count > 2:
-				raise ImpossibleGridException
-
-			if needs_count == 2:
-				pipe = PIPE_FOR_DIRECTIONS[needs]
-
-				self.remove_unfilled(unfilled_cells, (r, c), unfilled_trail)
-				self.set_cell(grid, r, c, pipe, trail)
-
-				enqueue(r - 1, c) if r > 0 else None
-				enqueue(r + 1, c) if r < rows - 1 else None
-				enqueue(r, c - 1) if c > 0 else None
-				enqueue(r, c + 1) if c < cols - 1 else None
-
-				continue
-
-			has_up = r > 0 and grid[r - 1][c] in ".F7|"
-			has_down = r < rows - 1 and grid[r + 1][c] in ".LJ|"
-			has_left = c > 0 and grid[r][c - 1] in ".FL-"
-			has_right = c < cols - 1 and grid[r][c + 1] in ".J7-"
-
-			has = (
-				has_up,
-				has_down,
-				has_left,
-				has_right,
-			)
-
-			has_count = sum(has)
-
-			if has_count < 2:
-				raise ImpossibleGridException
-
-			if has_count == 2:
-				pipe = PIPE_FOR_DIRECTIONS[has]
-
-				self.remove_unfilled(unfilled_cells, (r, c), unfilled_trail)
-				self.set_cell(grid, r, c, pipe, trail)
-
-				enqueue(r - 1, c) if r > 0 else None
-				enqueue(r + 1, c) if r < rows - 1 else None
-				enqueue(r, c - 1) if c > 0 else None
-				enqueue(r, c + 1) if c < cols - 1 else None
+			if (
+				has_up_neighbour + has_down_neighbour + has_left_neighbour + has_right_neighbour
+				== 2
+			):
+				unfilled_cells.discard((r_i, c_i))
+				grid[r_i][c_i] = {
+					(True, True, False, False): "|",
+					(True, False, True, False): "J",
+					(True, False, False, True): "L",
+					(False, True, True, False): "7",
+					(False, True, False, True): "F",
+					(False, False, True, True): "-",
+				}[
+					(
+						has_up_neighbour,
+						has_down_neighbour,
+						has_left_neighbour,
+						has_right_neighbour,
+					)
+				]
+				if r_i > 0 and (r_i - 1, c_i) in unfilled_cells:
+					to_explore.append((r_i - 1, c_i))
+				if r_i < len(grid) - 1 and (r_i + 1, c_i) in unfilled_cells:
+					to_explore.append((r_i + 1, c_i))
+				if c_i > 0 and (r_i, c_i - 1) in unfilled_cells:
+					to_explore.append((r_i, c_i - 1))
+				if c_i < len(grid[0]) - 1 and (r_i, c_i + 1) in unfilled_cells:
+					to_explore.append((r_i, c_i + 1))
 
 	def score_grid(self, grid):
 		score = 0
@@ -221,173 +134,237 @@ class Solver(advent.Advent):
 
 		return score
 
-	def find_hamiltonian_cycle(
-		self,
-		grid,
-		final_path_length,
-		path,
-		final_path_cells,
-		unfilled_cells=None,
-		trail=None,
-		unfilled_trail=None,
-		path_cells=None,
-	):
-		if unfilled_cells is None:
-			unfilled_cells = self.find_unfilled_cells(grid)
+	def build_cycle_graph(self, grid):
+		self.cell_ids = {}
+		self.cell_list = []
+		for r, row in enumerate(grid):
+			for c, ch in enumerate(row):
+				if ch != "#":
+					self.cell_ids[(r, c)] = len(self.cell_list)
+					self.cell_list.append((r, c))
+		n = self.cell_count = len(self.cell_list)
 
-		if trail is None:
-			trail = []
+		self.edge_ends = []
+		self.adjacent = [[] for _ in range(n)]
+		for i, (r, c) in enumerate(self.cell_list):
+			for dr, dc in ((0, 1), (1, 0)):
+				j = self.cell_ids.get((r + dr, c + dc))
+				if j is not None:
+					e = len(self.edge_ends)
+					self.edge_ends.append((i, j))
+					self.adjacent[i].append((j, e))
+					self.adjacent[j].append((i, e))
 
-		if unfilled_trail is None:
-			unfilled_trail = []
+		self.edge_state = [0] * len(self.edge_ends)
+		self.degree = [0] * n
+		self.unknown = [len(a) for a in self.adjacent]
+		self.far_end = list(range(n))
+		self.frag_size = [1] * n
+		self.scratch = [0] * n
+		self.undo_log = []
+		self.recheck = []
+		self.closed = False
 
-		if path_cells is None:
-			path_cells = set(path)
+		self.apply_clues(grid)
 
-		if not self.path_exists_to_every_unvisited_cell(grid, path, final_path_cells):
-			raise ImpossibleGridException
-
-		if len(path) > 1 and path[0] == path[-1]:
-			if len(path) == final_path_length + 1:
-				return path
-
-			raise ImpossibleGridException
-
-		r, c = path[-1]
-		current_pipe = grid[r][c]
-
-		rows = len(grid)
-		cols = len(grid[0])
-
-		for nr, nc, direction, opposite, candidates in (
-			(r - 1, c, "U", "D", "F|7"),
-			(r + 1, c, "D", "U", "L|J"),
-			(r, c - 1, "L", "R", "F-L"),
-			(r, c + 1, "R", "L", "J7-"),
-		):
-			if not (0 <= nr < rows and 0 <= nc < cols):
+	def apply_clues(self, grid):
+		for (r, c), i in self.cell_ids.items():
+			if grid[r][c] == ".":
 				continue
+			for d, (dr, dc) in DIRS.items():
+				j = self.cell_ids.get((r + dr, c + dc))
+				if j is not None:
+					e = next(e for m, e in self.adjacent[i] if m == j)
+					(self.set_in if d in OPENINGS[grid[r][c]] else self.set_out)(e)
 
-			if direction not in OPENINGS[current_pipe]:
-				continue
+	def set_out(self, e):
+		if self.edge_state[e] != 0:
+			return self.edge_state[e] == -1
+		u, v = self.edge_ends[e]
+		self.edge_state[e] = -1
+		self.unknown[u] -= 1
+		self.unknown[v] -= 1
+		self.undo_log.append((e,))
+		self.recheck += (u, v)
+		return True
 
-			next_cell = (nr, nc)
-			next_pipe = grid[nr][nc]
+	def set_in(self, e):
+		if self.edge_state[e] != 0:
+			return self.edge_state[e] == 1
+		u, v = self.edge_ends[e]
+		deg, end, size = self.degree, self.far_end, self.frag_size
+		if deg[u] == 2 or deg[v] == 2:
+			return False
+		a, b = end[u], end[v]
+		closing = a == v
+		if closing and size[v] != self.cell_count:
+			return False
+		self.edge_state[e] = 1
+		deg[u] += 1
+		deg[v] += 1
+		self.unknown[u] -= 1
+		self.unknown[v] -= 1
+		self.undo_log.append((e,))
+		self.recheck += (u, v)
+		if closing:
+			self.closed = True
+			return True
+		self.undo_log.append((a, end[a], size[a]))
+		self.undo_log.append((b, end[b], size[b]))
+		end[a], end[b] = b, a
+		size[a] = size[b] = size[a] + size[b]
+		if size[a] < self.cell_count:
+			for m, e2 in self.adjacent[a]:
+				if m == b:
+					self.set_out(e2)
+		return True
 
-			if next_cell in path_cells and next_cell != path[0]:
-				continue
+	def undo(self, mark):
+		while len(self.undo_log) > mark:
+			t = self.undo_log.pop()
+			if len(t) == 1:
+				e = t[0]
+				u, v = self.edge_ends[e]
+				self.unknown[u] += 1
+				self.unknown[v] += 1
+				if self.edge_state[e] == 1:
+					self.degree[u] -= 1
+					self.degree[v] -= 1
+				self.edge_state[e] = 0
+			else:
+				self.far_end[t[0]], self.frag_size[t[0]] = t[1], t[2]
+		self.recheck.clear()
+		self.closed = False
 
-			if next_pipe != ".":
-				if opposite not in OPENINGS.get(next_pipe, ()):
+	def propagate(self):
+		q, state, deg, unk, adj = (
+			self.recheck,
+			self.edge_state,
+			self.degree,
+			self.unknown,
+			self.adjacent,
+		)
+		while q:
+			x = q.pop()
+			if deg[x] > 2 or deg[x] + unk[x] < 2:
+				q.clear()
+				return False
+			if deg[x] == 2:
+				for _, e in adj[x]:
+					self.set_out(e)
+			elif deg[x] + unk[x] == 2:
+				for _, e in adj[x]:
+					if state[e] == 0 and not self.set_in(e):
+						q.clear()
+						return False
+		return True
+
+	def probe(self):
+		todo = set(range(self.cell_count))
+		while todo:
+			for m, e in self.adjacent[todo.pop()]:
+				if self.edge_state[e] != 0:
 					continue
-
-				path.append(next_cell)
-
-				if next_cell != path[0]:
-					path_cells.add(next_cell)
-
-				try:
-					return self.find_hamiltonian_cycle(
-						grid,
-						final_path_length,
-						path,
-						final_path_cells,
-						unfilled_cells,
-						trail,
-						unfilled_trail,
-						path_cells,
-					)
-				except ImpossibleGridException:
-					path.pop()
-
-					if next_cell != path[0]:
-						path_cells.remove(next_cell)
-
-				continue
-
-			for char in candidates:
-				grid_mark = len(trail)
-				unfilled_mark = len(unfilled_trail)
-
-				path.append(next_cell)
-				path_cells.add(next_cell)
-
-				try:
-					self.set_cell(grid, nr, nc, char, trail)
-
-					self.remove_unfilled(
-						unfilled_cells,
-						next_cell,
-						unfilled_trail,
+				mark = len(self.undo_log)
+				ok = self.set_in(e) and self.propagate()
+				self.undo(mark)
+				if not ok:
+					self.set_out(e)
+					self.propagate()
+					todo.update(
+						x for t in self.undo_log[mark:] for x in self.edge_ends[t[0]] if len(t) == 1
 					)
 
-					affected_cells = (
-						(nr - 1, nc),
-						(nr + 1, nc),
-						(nr, nc - 1),
-						(nr, nc + 1),
-					)
+	def graph_ok(self):
+		deg, end, adj, state, rep = (
+			self.degree,
+			self.far_end,
+			self.adjacent,
+			self.edge_state,
+			self.scratch,
+		)
+		active = [x for x in range(self.cell_count) if deg[x] < 2]
+		for x in active:
+			rep[x] = min(x, end[x])
+		g = {}
+		for x in active:
+			g.setdefault(rep[x], []).extend(rep[m] for m, e in adj[x] if state[e] == 0)
 
-					self.fill_with_certain(
-						grid,
-						unfilled_cells,
-						trail,
-						unfilled_trail,
-						initial_cells=affected_cells,
-					)
+		start = rep[active[0]]
+		disc = {start: 1}
+		low = {start: 1}
+		root_children = 0
+		stack = [(start, -1, iter(g[start]))]
+		while stack:
+			x, p, it = stack[-1]
+			for m in it:
+				if m == p:
+					continue
+				if m in disc:
+					low[x] = min(low[x], disc[m])
+				else:
+					disc[m] = low[m] = len(disc) + 1
+					stack.append((m, x, iter(g[m])))
+					break
+			else:
+				stack.pop()
+				if p != -1:
+					low[p] = min(low[p], low[x])
+					if p == start:
+						root_children += 1
+					elif low[x] >= disc[p]:
+						return False
+		return len(disc) == len(g) and root_children < 2
 
-					return self.find_hamiltonian_cycle(
-						grid,
-						final_path_length,
-						path,
-						final_path_cells,
-						unfilled_cells,
-						trail,
-						unfilled_trail,
-						path_cells,
-					)
+	def pick_edge(self):
+		deg, unk, state = self.degree, self.unknown, self.edge_state
+		x = min(
+			(y for y in range(self.cell_count) if deg[y] < 2), key=lambda y: (deg[y] == 0, unk[y])
+		)
+		return min((unk[m], e) for m, e in self.adjacent[x] if state[e] == 0)[1]
 
-				except ImpossibleGridException:
-					path.pop()
-					path_cells.remove(next_cell)
+	def assume(self, setter, e):
+		return setter(e) and self.propagate() and (self.closed or self.graph_ok())
 
-					self.rollback(
-						grid,
-						unfilled_cells,
-						trail,
-						unfilled_trail,
-						grid_mark,
-						unfilled_mark,
-					)
+	def find_cycle(self, grid):
+		self.build_cycle_graph(grid)
+		self.propagate()
+		self.probe()
+		stack = []  # (trail mark, edge, whether 'out' has been tried)
+		ok = True
+		while not (ok and self.closed):
+			if ok:
+				e = self.pick_edge()
+				stack.append((len(self.undo_log), e, False))
+				ok = self.assume(self.set_in, e)
+			else:
+				while True:
+					mark, e, tried_out = stack.pop()
+					self.undo(mark)
+					if not tried_out:
+						break
+				stack.append((mark, e, True))
+				ok = self.assume(self.set_out, e)
+		return self.cycle_pipes()
 
-		raise ImpossibleGridException
+	def cycle_pipes(self):
+		dirs = [set() for _ in range(self.cell_count)]
+		for e, st in enumerate(self.edge_state):
+			if st == 1:
+				u, v = self.edge_ends[e]
+				if self.cell_list[u][0] == self.cell_list[v][0]:
+					dirs[u].add("R")
+					dirs[v].add("L")
+				else:
+					dirs[u].add("D")
+					dirs[v].add("U")
+		return {cell: PIPE_FOR[frozenset(d)] for cell, d in zip(self.cell_list, dirs)}
 
 	def part_1(self, grid):
 		self.fill_with_certain(grid)
 		return self.score_grid(grid)
 
 	def part_2(self, grid):
-		self.fill_with_certain(grid)
-		start = min(self.find_filled_cells(grid))
-
-		sys.setrecursionlimit(len(grid) * len(grid[0]) + 100)
-
-		path = self.find_hamiltonian_cycle(
-			grid, self.find_final_path_length(grid), [start], self.find_path_cells(grid)
-		)
-
-		path.append(path[1])
-
-		for (pr, pc), (r, c), (nr, nc) in zip(path, path[1:], path[2:]):
-			pipe = {
-				frozenset({(-1, 0), (1, 0)}): "|",
-				frozenset({(0, -1), (0, 1)}): "-",
-				frozenset({(-1, 0), (0, 1)}): "L",
-				frozenset({(-1, 0), (0, -1)}): "J",
-				frozenset({(1, 0), (0, 1)}): "F",
-				frozenset({(1, 0), (0, -1)}): "7",
-			}[frozenset({(pr - r, pc - c), (nr - r, nc - c)})]
-
+		for (r, c), pipe in self.find_cycle(grid).items():
 			grid[r][c] = pipe
-
 		return self.score_grid(grid)
