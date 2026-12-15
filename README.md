@@ -159,7 +159,7 @@ Override class attributes when a day needs custom test data, multiple examples, 
 ```python
 parts = 1  # Single-part day
 
-tests = {
+tests: ClassVar[dict] = {
 	# part -> [(example data file, expected solution file), ...]
 	1: [
 		("test_data_1", "test_solution_1"),

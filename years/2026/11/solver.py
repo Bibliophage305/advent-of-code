@@ -47,7 +47,7 @@ class Solver(advent.Advent):
 			candidates = []
 			for start, stop in ranges:
 				first_before, last_before = sorted(
-					(parity * (start - constant), parity * (stop - constant - 1))
+					(parity * (start - constant), parity * (stop - constant - 1)),
 				)
 				candidates += [
 					(start, min(stop, applies_from)),

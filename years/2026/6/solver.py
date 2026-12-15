@@ -82,3 +82,4 @@ class Solver(advent.Advent):
 				)
 			):
 				return f"{candidate[light_id][0] + v0},{candidate[light_id][1] + v1}"
+		return None

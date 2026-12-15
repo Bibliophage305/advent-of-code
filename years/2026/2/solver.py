@@ -4,10 +4,10 @@ from advent_of_code import advent
 
 
 class Solver(advent.Advent):
-	tests = {
-		1: [(f"test_data_1_{i}", f"test_solution_1_{i}") for i in range(1, 5)],
-		2: [(f"test_data_2_{i}", f"test_solution_2_{i}") for i in range(1, 5)],
-	}
+	tests = (
+		(1, tuple((f"test_data_1_{i}", f"test_solution_1_{i}") for i in range(1, 5))),
+		(2, tuple((f"test_data_2_{i}", f"test_solution_2_{i}") for i in range(1, 5))),
+	)
 
 	def process_data(self, data):
 		return map("roygbv".index, data[0])

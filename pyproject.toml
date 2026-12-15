@@ -31,7 +31,8 @@ dev = [
 line-length = 100
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP"]
+select = ["E", "F", "I", "B", "UP", "SIM", "C4", "RUF", "COM"]
+ignore = ["COM812"]
 
 [tool.ruff.format]
 quote-style = "double"

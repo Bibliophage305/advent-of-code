@@ -1,5 +1,6 @@
-# advent of code data unique to each user
+# advent of code data and cached answers unique to each user
 input_data
+correct_answer_*
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

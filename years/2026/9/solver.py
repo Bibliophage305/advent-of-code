@@ -22,11 +22,11 @@ PIPE_FOR = {
 
 
 class Solver(advent.Advent):
-	tests = {
-		1: [(f"test_data_{i}", f"test_solution_1_{i}") for i in range(1, 4)],
+	tests = (
+		(1, tuple((f"test_data_1_{i}", f"test_solution_1_{i}") for i in range(1, 4))),
 		# part 1 has solutions for all 3 test cases, but part 2 is missing the second test case
-		2: [(f"test_data_{i}", f"test_solution_2_{i}") for i in range(1, 4) if i != 2],
-	}
+		(2, tuple((f"test_data_2_{i}", f"test_solution_2_{i}") for i in range(1, 4) if i != 2)),
+	)
 
 	def process_data(self, data):
 		return [list(line) for line in data]
@@ -325,7 +325,8 @@ class Solver(advent.Advent):
 	def pick_edge(self):
 		deg, unk, state = self.degree, self.unknown, self.edge_state
 		x = min(
-			(y for y in range(self.cell_count) if deg[y] < 2), key=lambda y: (deg[y] == 0, unk[y])
+			(y for y in range(self.cell_count) if deg[y] < 2),
+			key=lambda y: (deg[y] == 0, unk[y]),
 		)
 		return min((unk[m], e) for m, e in self.adjacent[x] if state[e] == 0)[1]
 

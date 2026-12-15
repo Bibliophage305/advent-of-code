@@ -39,7 +39,7 @@ class Solver(advent.Advent):
 		symbols = sorted(symbols)
 
 		return {
-			symbol: (int(round(x)), int(round(y)))
+			symbol: (round(x), round(y))
 			for symbol, x, y in zip(
 				symbols,
 				np.linalg.lstsq(
@@ -47,7 +47,7 @@ class Solver(advent.Advent):
 						[
 							[equation.get(symbol, 0) for symbol in symbols]
 							for equation in x_equations
-						]
+						],
 					),
 					np.array(v_x),
 				)[0],
@@ -56,7 +56,7 @@ class Solver(advent.Advent):
 						[
 							[equation.get(symbol, 0) for symbol in symbols]
 							for equation in y_equations
-						]
+						],
 					),
 					np.array(v_y),
 				)[0],

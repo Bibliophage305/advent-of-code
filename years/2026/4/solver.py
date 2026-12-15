@@ -2,10 +2,10 @@ from advent_of_code import advent
 
 
 class Solver(advent.Advent):
-	tests = {
-		1: [("test_data_1", "test_solution_1")],
-		2: [("test_data_2", "test_solution_2")],
-	}
+	tests = (
+		(1, tuple((f"test_data_1_{i}", f"test_solution_1_{i}") for i in range(1, 2))),
+		(2, tuple((f"test_data_2_{i}", f"test_solution_2_{i}") for i in range(1, 2))),
+	)
 
 	def shortest_repeating_cell(self, barcode):
 		for cell_length in range(1, len(barcode) + 1):
@@ -20,6 +20,7 @@ class Solver(advent.Advent):
 					candidate[barcode_index % cell_length] = char
 			else:
 				return cell_length
+		return None
 
 	def part_1(self, data):
 		return sum(self.shortest_repeating_cell(barcode) for barcode in data)

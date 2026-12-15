@@ -4,10 +4,10 @@ from advent_of_code import advent
 
 
 class Solver(advent.Advent):
-	tests = {
-		1: [(f"test_data_1_{i}", f"test_solution_1_{i}") for i in range(1, 11)],
-		2: [(f"test_data_2_{i}", f"test_solution_2_{i}") for i in range(1, 9)],
-	}
+	tests = (
+		(1, tuple((f"test_data_1_{i}", f"test_solution_1_{i}") for i in range(1, 11))),
+		(2, tuple((f"test_data_2_{i}", f"test_solution_2_{i}") for i in range(1, 9))),
+	)
 
 	def process_data(self, data):
 		return {(r, c) for r, row in enumerate(data) for c, cell in enumerate(row) if cell == "#"}

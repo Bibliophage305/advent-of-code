@@ -2,10 +2,10 @@ from advent_of_code import advent
 
 
 class Solver(advent.Advent):
-	tests = {
-		1: [(f"test_data_{i}", f"test_solution_1_{i}") for i in range(1, 3)],
-		2: [(f"test_data_{i}", f"test_solution_2_{i}") for i in range(1, 3)],
-	}
+	tests = (
+		(1, tuple((f"test_data_{i}", f"test_solution_1_{i}") for i in range(1, 3))),
+		(2, tuple((f"test_data_{i}", f"test_solution_2_{i}") for i in range(1, 3))),
+	)
 
 	def process_data(self, data):
 		return [sorted(map(int, line.split("x"))) for line in data]
