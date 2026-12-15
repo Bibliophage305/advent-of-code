@@ -22,6 +22,12 @@ PIPE_FOR = {
 
 
 class Solver(advent.Advent):
+	tests = {
+		1: [(f"test_data_{i}", f"test_solution_1_{i}") for i in range(1, 4)],
+		# part 1 has solutions for all 3 test cases, but part 2 is missing the second test case
+		2: [(f"test_data_{i}", f"test_solution_2_{i}") for i in range(1, 4) if i != 2],
+	}
+
 	def process_data(self, data):
 		return [list(line) for line in data]
 
