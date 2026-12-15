@@ -1,5 +1,5 @@
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
@@ -9,61 +9,113 @@ from dotenv import load_dotenv, set_key
 ENV_FILE = Path.cwd() / ".env"
 
 
-@dataclass(frozen=True)
+class ConfigurationError(RuntimeError):
+	"""Raised when configuration is missing or invalid."""
+
+
+class ConfigurationCancelled(Exception):
+	"""Raised when the user cancels interactive configuration."""
+
+
+@dataclass(frozen=True, slots=True)
 class Config:
 	year: int
-	token: str
+	token: str | None = field(default=None, repr=False)
 
 	@property
 	def max_days(self) -> int:
 		return 25 if self.year < 2025 else 12
 
 
-def configure() -> Config:
-	load_dotenv(ENV_FILE)
+def validate_year(value: str) -> bool:
+	try:
+		year = int(value)
+	except (TypeError, ValueError):
+		return False
 
-	year = os.getenv("YEAR")
-	if not year:
-		current_year = datetime.now().year
+	return 2015 <= year <= datetime.now().year
 
-		use_current_year = questionary.confirm(
-			f"No year configured. Use the current year ({current_year})?",
-			default=True,
+
+def _save(key: str, value: str) -> None:
+	set_key(str(ENV_FILE), key, value)
+
+	# Restrict access to credentials on POSIX systems.
+	if os.name == "posix":
+		ENV_FILE.chmod(0o600)
+
+
+def _configure_year() -> int:
+	year = os.getenv("YEAR", "").strip()
+
+	if year:
+		if not validate_year(year):
+			raise ConfigurationError(f"Invalid YEAR in environment: {year!r}.")
+		return int(year)
+
+	current_year = datetime.now().year
+
+	use_current_year = questionary.confirm(
+		f"No year configured. Use the current year ({current_year})?",
+		default=True,
+	).ask()
+
+	if use_current_year is None:
+		raise ConfigurationCancelled
+
+	if use_current_year:
+		year = str(current_year)
+	else:
+		year = questionary.text(
+			"Which Advent of Code year?",
+			validate=lambda value: (
+				True if validate_year(value) else f"Enter a year between 2015 and {current_year}."
+			),
 		).ask()
 
-		if use_current_year is None:
-			raise KeyboardInterrupt
-
-		if use_current_year:
-			year = str(current_year)
-		else:
-			year = questionary.text(
-				"Which Advent of Code year?",
-				validate=lambda value: value.isdigit() and 2015 <= int(value) <= current_year,
-			).ask()
-
 		if year is None:
-			raise KeyboardInterrupt
+			raise ConfigurationCancelled
 
-		set_key(str(ENV_FILE), "YEAR", year)
+	_save("YEAR", year)
+	return int(year)
 
-	token = os.getenv("TOKEN")
+
+def _configure_token() -> str:
+	token = os.getenv("TOKEN", "").strip()
+
+	if token:
+		return token
+
+	questionary.print(
+		"\nNo Advent of Code session token configured.\n"
+		"\nTo find your session token:\n"
+		"  1. Open https://adventofcode.com and sign in.\n"
+		"  2. Open Developer Tools (F12).\n"
+		"  3. Navigate to Application > Cookies > https://adventofcode.com.\n"
+		"  4. Copy the value of the 'session' cookie.\n"
+		"\nYour session cookie grants access to your AoC account.\n",
+		style="bold",
+	)
+
+	token = questionary.password(
+		"Paste your session token:",
+	).ask()
+
+	if token is None:
+		raise ConfigurationCancelled
+
+	token = token.strip()
+
 	if not token:
-		questionary.print(
-			"\nNo session token configured.\n"
-			"To find your session token:\n"
-			"  1. Open https://adventofcode.com and sign in.\n"
-			"  2. Open Developer Tools (F12).\n"
-			"  3. Navigate to Application > Cookies > https://adventofcode.com.\n"
-			"  4. Copy the value of the 'session' cookie.\n",
-			style="bold",
-		)
+		raise ConfigurationError("Session token cannot be empty.")
 
-		token = questionary.password("Paste your session token:").ask()
+	_save("TOKEN", token)
+	return token
 
-		if not token:
-			raise KeyboardInterrupt
 
-		set_key(str(ENV_FILE), "TOKEN", token)
+def configure(*, require_token: bool = True) -> Config:
+	load_dotenv(ENV_FILE)
 
-	return Config(year=int(year), token=token)
+	year = _configure_year()
+	token = _configure_token() if require_token else None
+
+	return Config(year=year, token=token)

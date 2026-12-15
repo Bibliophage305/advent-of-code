@@ -1,61 +1,130 @@
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any, ClassVar
 
-from advent_of_code import api
-from advent_of_code.api import AOCError
+from advent_of_code.api import (
+	AOCClient,
+	AOCError,
+	SubmissionResult,
+)
 
 
 class Advent:
 	"""
-	Base class for a day's solver. Implement part_1(data) and part_2(data), and optionally
-	process_data(lines) to parse the input. Override `parts` for single-part days and `tests`
-	(part -> [(test data file, expected solution file), ...]) for non-default test files.
+	Base class for a day's solver.
+
+	Implement part_1(data) and part_2(data), and optionally
+	process_data(lines) to parse the input.
+
+	Override `parts` for single-part days and `tests` for
+	custom example data and expected solutions.
 	"""
 
-	parts = 2
-	tests: dict[int, list[tuple[str, str]]] = {
+	parts: ClassVar[int] = 2
+
+	tests: ClassVar[dict[int, list[tuple[str, str]]]] = {
 		1: [("test_data", "test_solution_1")],
 		2: [("test_data", "test_solution_2")],
 	}
 
-	def __init__(self, day: int):
+	def __init__(self, day: int, api: AOCClient):
 		self.day = day
+		self.api = api
 		self.directory = Path(__file__).parent / str(day)
 
-	def process_data(self, lines: list[str]):
+	def process_data(self, lines: list[str]) -> Any:
 		return lines
 
-	def _lines(self, filename: str, fetch_if_missing: Callable[[], str]) -> list[str]:
+	def _text(
+		self,
+		filename: str,
+		fetch: Callable[[], str],
+	) -> str:
 		path = self.directory / filename
-		if not path.exists() or not path.stat().st_size:
-			path.write_text(fetch_if_missing())
-		return path.read_text().splitlines()
 
-	def _solve(self, part: int, lines: list[str]):
-		return getattr(self, f"part_{part}")(self.process_data(lines))
+		if path.is_file() and path.stat().st_size:
+			return path.read_text(encoding="utf-8")
 
-	def _run_tests(self, config, part: int) -> None:
-		for data_file, solution_file in self.tests[part]:
-			expected = self._lines(
-				solution_file, lambda: api.get_test_solution(config, self.day, part)
-			)[0]
-			actual = self._solve(
-				part, self._lines(data_file, lambda: api.get_test_data(config, self.day))
+		text = fetch()
+
+		path.parent.mkdir(parents=True, exist_ok=True)
+		path.write_text(text, encoding="utf-8")
+
+		return text
+
+	def _lines(
+		self,
+		filename: str,
+		fetch: Callable[[], str],
+	) -> list[str]:
+		return self._text(filename, fetch).splitlines()
+
+	def _solve(self, part: int, lines: list[str]) -> Any:
+		solver = getattr(self, f"part_{part}", None)
+
+		if not callable(solver):
+			raise AOCError(f"Part {part} is not implemented for day {self.day}.")
+
+		return solver(self.process_data(lines))
+
+	def _run_tests(self, part: int) -> None:
+		for data_file, solution_file in self.tests.get(part, []):
+			expected = self._text(
+				solution_file,
+				lambda: self.api.get_test_solution(self.day, part),
+			).strip()
+
+			lines = self._lines(
+				data_file,
+				lambda: self.api.get_test_data(self.day),
 			)
-			if str(actual) != expected.strip():
-				raise AOCError(f"Part {part} failed {data_file}: expected {expected}, got {actual}")
 
-	def run(self, config) -> None:
-		try:
-			already_solved = api.number_of_parts_solved(config, self.day)
-		except AOCError as error:
-			print(f"Not submitting: {error}")
-			already_solved = self.parts
+			actual = self._solve(part, lines)
+
+			if str(actual) != expected:
+				raise AOCError(
+					f"Part {part} failed {data_file}: expected {expected}, got {actual}."
+				)
+
+	def run(self, *, submit: bool = True) -> None:
+		if not 1 <= self.parts <= 2:
+			raise AOCError(f"Invalid number of parts configured for day {self.day}.")
+
+		can_submit = submit
+
+		if can_submit:
+			try:
+				solved = self.api.number_of_parts_solved(self.day)
+			except AOCError as error:
+				print(f"Submission unavailable: {error}")
+				can_submit = False
+				solved = self.parts
+		else:
+			solved = self.parts
+
+		lines = self._lines(
+			"input_data",
+			lambda: self.api.get_input(self.day),
+		)
 
 		for part in range(1, self.parts + 1):
-			self._run_tests(config, part)
-			lines = self._lines("input_data", lambda: api.get_input(config, self.day))
+			self._run_tests(part)
+
 			answer = self._solve(part, lines)
+
 			print(f"Part {part}: {answer}")
-			if part > already_solved:
-				api.submit_solution(config, self.day, part, answer)
+
+			if not can_submit or part <= solved:
+				continue
+
+			result = self.api.submit_solution(
+				self.day,
+				part,
+				answer,
+			)
+
+			if result is SubmissionResult.CORRECT:
+				print("Correct answer!")
+
+			elif result is SubmissionResult.ALREADY_SOLVED:
+				print(f"Part {part} was already solved.")
