@@ -1,15 +1,9 @@
-import os
-from datetime import datetime
 from functools import cache
 
 import requests
 from bs4 import BeautifulSoup
-from dotenv import load_dotenv
 
-load_dotenv()
-
-YEAR = int(os.getenv("YEAR", datetime.now().year))
-TOKEN = os.getenv("TOKEN")
+from advent_of_code.constants import TOKEN, YEAR
 
 
 class AOCError(RuntimeError):

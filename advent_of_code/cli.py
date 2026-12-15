@@ -1,15 +1,14 @@
 import argparse
 import importlib
-import os
 import shutil
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from advent_of_code.api import YEAR, AOCError
+from advent_of_code.api import AOCError
+from advent_of_code.constants import MAX_DAYS, YEAR
 
-MAX_DAYS = int(os.getenv("MAX_DAYS", 12))
 ROOT = Path(__file__).parent
 
 
