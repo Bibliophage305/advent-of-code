@@ -34,24 +34,24 @@ class Advent:
 	def _solve(self, part: int, lines: list[str]):
 		return getattr(self, f"part_{part}")(self.process_data(lines))
 
-	def _run_tests(self, part: int) -> None:
+	def _run_tests(self, config, part: int) -> None:
 		for data_file, solution_file in self.tests[part]:
-			expected = self._lines(solution_file, lambda: api.get_test_solution(self.day, part))[0]
-			actual = self._solve(part, self._lines(data_file, lambda: api.get_test_data(self.day)))
+			expected = self._lines(solution_file, lambda: api.get_test_solution(config, self.day, part))[0]
+			actual = self._solve(part, self._lines(data_file, lambda: api.get_test_data(config, self.day)))
 			if str(actual) != expected.strip():
 				raise AOCError(f"Part {part} failed {data_file}: expected {expected}, got {actual}")
 
-	def run(self) -> None:
+	def run(self, config) -> None:
 		try:
-			already_solved = api.number_of_parts_solved(self.day)
+			already_solved = api.number_of_parts_solved(config, self.day)
 		except AOCError as error:
 			print(f"Not submitting: {error}")
 			already_solved = self.parts
 
 		for part in range(1, self.parts + 1):
-			self._run_tests(part)
-			lines = self._lines("input_data", lambda: api.get_input(self.day))
+			self._run_tests(config, part)
+			lines = self._lines("input_data", lambda: api.get_input(config, self.day))
 			answer = self._solve(part, lines)
 			print(f"Part {part}: {answer}")
 			if part > already_solved:
-				api.submit_solution(self.day, part, answer)
+				api.submit_solution(config, self.day, part, answer)

@@ -7,7 +7,13 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from advent_of_code.api import AOCError
-from advent_of_code.constants import MAX_DAYS, YEAR
+
+# from advent_of_code.constants import MAX_DAYS, YEAR
+from advent_of_code.config import configure
+
+config = configure()
+YEAR = config.year
+MAX_DAYS = config.max_days
 
 ROOT = Path(__file__).parent
 
@@ -34,24 +40,26 @@ def create(day: int) -> None:
 	print(f"Created {solver_path}")
 
 
-def run(day: int) -> None:
+def run(config, day: int) -> None:
 	if not (ROOT / str(day) / "solver.py").exists():
 		raise AOCError(f"Day {day} hasn't been created yet.")
-	importlib.import_module(f"advent_of_code.{day}.solver").Solver(day).run()
+	importlib.import_module(f"advent_of_code.{day}.solver").Solver(day).run(config)
 
 
-def run_all() -> None:
-	for day in range(1, MAX_DAYS + 1):
+def run_all(config) -> None:
+	for day in range(1, config.max_days + 1):
 		if (ROOT / str(day) / "solver.py").exists():
 			print(f"Day {day}")
 			try:
-				run(day)
+				run(config, day)
 			except AOCError as error:
 				print(error)
 			print()
 
 
 def main() -> None:
+	config = configure()
+
 	parser = argparse.ArgumentParser(prog="aoc")
 	commands = parser.add_subparsers(dest="command", required=True)
 	days = range(1, MAX_DAYS + 1)
@@ -63,8 +71,8 @@ def main() -> None:
 	args = parser.parse_args()
 	try:
 		if args.command == "run" and args.all:
-			run_all()
+			run_all(config)
 		else:
-			{"create": create, "run": run}[args.command](args.day or latest_unlocked_day())
+			{"create": create, "run": run}[args.command](config, args.day or latest_unlocked_day())
 	except AOCError as error:
 		sys.exit(error)
