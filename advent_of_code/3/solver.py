@@ -5,8 +5,8 @@ from advent_of_code import advent
 
 class Solver(advent.Advent):
 	tests = {
-		1: [("test_data_1", "test_solution_1")],
-		2: [("test_data_2", "test_solution_2")],
+		1: [(f"test_data_1_{i}", f"test_solution_1_{i}") for i in range(1, 11)],
+		2: [(f"test_data_2_{i}", f"test_solution_2_{i}") for i in range(1, 9)],
 	}
 
 	def process_data(self, data):
