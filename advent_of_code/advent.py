@@ -2,23 +2,11 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, ClassVar
 
-from advent_of_code.api import (
-	AOCClient,
-	AOCError,
-	SubmissionResult,
-)
+from advent_of_code.api import AOCClient, AOCError, SubmissionResult
 
 
 class Advent:
-	"""
-	Base class for a day's solver.
-
-	Implement part_1(data) and part_2(data), and optionally
-	process_data(lines) to parse the input.
-
-	Override `parts` for single-part days and `tests` for
-	custom example data and expected solutions.
-	"""
+	"""Base class for an Advent of Code day's solver."""
 
 	parts: ClassVar[int] = 2
 
@@ -27,19 +15,16 @@ class Advent:
 		2: [("test_data", "test_solution_2")],
 	}
 
-	def __init__(self, day: int, api: AOCClient):
+	def __init__(self, year: int, day: int, api: AOCClient):
+		self.year = year
 		self.day = day
 		self.api = api
-		self.directory = Path(__file__).parent / str(day)
+		self.directory = Path(__file__).resolve().parent.parent / "years" / str(year) / str(day)
 
 	def process_data(self, lines: list[str]) -> Any:
 		return lines
 
-	def _text(
-		self,
-		filename: str,
-		fetch: Callable[[], str],
-	) -> str:
+	def _text(self, filename: str, fetch: Callable[[], str]) -> str:
 		path = self.directory / filename
 
 		if path.is_file() and path.stat().st_size:
@@ -52,18 +37,14 @@ class Advent:
 
 		return text
 
-	def _lines(
-		self,
-		filename: str,
-		fetch: Callable[[], str],
-	) -> list[str]:
+	def _lines(self, filename: str, fetch: Callable[[], str]) -> list[str]:
 		return self._text(filename, fetch).splitlines()
 
 	def _solve(self, part: int, lines: list[str]) -> Any:
 		solver = getattr(self, f"part_{part}", None)
 
 		if not callable(solver):
-			raise AOCError(f"Part {part} is not implemented for day {self.day}.")
+			raise AOCError(f"Part {part} is not implemented for {self.year} day {self.day}.")
 
 		return solver(self.process_data(lines))
 
@@ -71,30 +52,31 @@ class Advent:
 		for data_file, solution_file in self.tests.get(part, []):
 			expected = self._text(
 				solution_file,
-				lambda: self.api.get_test_solution(self.day, part),
+				lambda: self.api.get_test_solution(self.year, self.day, part),
 			).strip()
 
 			lines = self._lines(
 				data_file,
-				lambda: self.api.get_test_data(self.day),
+				lambda: self.api.get_test_data(self.year, self.day),
 			)
 
 			actual = self._solve(part, lines)
 
 			if str(actual) != expected:
 				raise AOCError(
-					f"Part {part} failed {data_file}: expected {expected}, got {actual}."
+					f"{self.year} day {self.day} part {part} failed "
+					f"{data_file}: expected {expected}, got {actual}."
 				)
 
 	def run(self, *, submit: bool = True) -> None:
 		if not 1 <= self.parts <= 2:
-			raise AOCError(f"Invalid number of parts configured for day {self.day}.")
+			raise AOCError(f"Invalid number of parts configured for {self.year} day {self.day}.")
 
 		can_submit = submit
 
 		if can_submit:
 			try:
-				solved = self.api.number_of_parts_solved(self.day)
+				solved = self.api.number_of_parts_solved(self.year, self.day)
 			except AOCError as error:
 				print(f"Submission unavailable: {error}")
 				can_submit = False
@@ -104,20 +86,20 @@ class Advent:
 
 		lines = self._lines(
 			"input_data",
-			lambda: self.api.get_input(self.day),
+			lambda: self.api.get_input(self.year, self.day),
 		)
 
 		for part in range(1, self.parts + 1):
 			self._run_tests(part)
-
 			answer = self._solve(part, lines)
 
 			print(f"Part {part}: {answer}")
 
-			if not can_submit or part <= solved:
+			if not can_submit or part <= solved or answer is None:
 				continue
 
 			result = self.api.submit_solution(
+				self.year,
 				self.day,
 				part,
 				answer,
@@ -125,6 +107,5 @@ class Advent:
 
 			if result is SubmissionResult.CORRECT:
 				print("Correct answer!")
-
 			elif result is SubmissionResult.ALREADY_SOLVED:
 				print(f"Part {part} was already solved.")
