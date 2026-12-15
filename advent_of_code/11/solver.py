@@ -1,6 +1,6 @@
 import math
 
-import advent
+from advent_of_code import advent
 
 
 def merge_ranges(ranges):

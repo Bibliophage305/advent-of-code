@@ -1,6 +1,6 @@
 from collections import deque
 
-import advent
+from advent_of_code import advent
 
 OPENINGS = {
 	"|": {"U", "D"},

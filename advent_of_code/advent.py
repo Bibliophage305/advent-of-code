@@ -1,168 +1,57 @@
+from collections.abc import Callable
 from pathlib import Path
 
-import api
+from advent_of_code import api
+from advent_of_code.api import AOCError
 
 
 class Advent:
 	"""
-	Base class for Advent of Code solution runners.
-
-	Subclass this for each day. Implement:
-		- process_data(self, raw_lines)
-		- part_1(self, *data)
-		- part_2(self, *data)
+	Base class for a day's solver. Implement part_1(data) and part_2(data), and optionally
+	process_data(lines) to parse the input. Override `parts` for single-part days and `tests`
+	(part -> [(test data file, expected solution file), ...]) for non-default test files.
 	"""
 
-	test_data_paths = ("test_data", "test_data")
-
-	# Number of arguments expected by part functions
-	args_count = 1
+	parts = 2
+	tests: dict[int, list[tuple[str, str]]] = {
+		1: [("test_data", "test_solution_1")],
+		2: [("test_data", "test_solution_2")],
+	}
 
 	def __init__(self, day: int):
-		self.day = int(day)
-		self.base_path = Path("advent_of_code") / str(self.day)
-
-	# ----------------------------------------------------------------------
-	# Data helpers
-	# ----------------------------------------------------------------------
+		self.day = day
+		self.directory = Path(__file__).parent / str(day)
 
 	def process_data(self, lines: list[str]):
-		"""Override in subclasses. Default: return a single argument = raw line list."""
 		return lines
 
-	def _read_lines(self, filename: str) -> list[str]:
-		path = self.base_path / filename
+	def _lines(self, filename: str, fetch_if_missing: Callable[[], str]) -> list[str]:
+		path = self.directory / filename
+		if not path.exists() or not path.stat().st_size:
+			path.write_text(fetch_if_missing())
+		return path.read_text().splitlines()
+
+	def _solve(self, part: int, lines: list[str]):
+		return getattr(self, f"part_{part}")(self.process_data(lines))
+
+	def _run_tests(self, part: int) -> None:
+		for data_file, solution_file in self.tests[part]:
+			expected = self._lines(solution_file, lambda: api.get_test_solution(self.day, part))[0]
+			actual = self._solve(part, self._lines(data_file, lambda: api.get_test_data(self.day)))
+			if str(actual) != expected.strip():
+				raise AOCError(f"Part {part} failed {data_file}: expected {expected}, got {actual}")
+
+	def run(self) -> None:
 		try:
-			return path.read_text().splitlines()
-		except FileNotFoundError as exc:
-			raise FileNotFoundError(f"Missing required file: {path}") from exc
+			already_solved = api.number_of_parts_solved(self.day)
+		except AOCError as error:
+			print(f"Not submitting: {error}")
+			already_solved = self.parts
 
-	def _write_text(self, filename: str, content: str) -> None:
-		(self.base_path / filename).write_text(content)
-
-	def _load_data(self, filename: str):
-		return self.process_data(self._read_lines(filename))
-
-	# Generic pattern: load local file or fetch via API
-	def _load_or_fetch(self, filename: str, fetch_fn, *, description: str):
-		try:
-			return self._read_lines(filename)
-		except FileNotFoundError:
-			pass
-
-		# Fetch missing file
-		try:
-			content = fetch_fn()
-		except Exception as exc:
-			raise FileNotFoundError(f"Could not load {description} from file or API.") from exc
-
-		self._write_text(filename, content)
-		return content.splitlines()
-
-	# ----------------------------------------------------------------------
-	# Specific loaders
-	# ----------------------------------------------------------------------
-
-	def _load_input_data(self):
-		lines = self._load_or_fetch(
-			"input_data",
-			lambda: api.get_input(self.day),
-			description="input data",
-		)
-		return self.process_data(lines)
-
-	def _load_test_data(self, part: int):
-		filename = self.test_data_paths[part - 1]
-		lines = self._load_or_fetch(
-			filename,
-			lambda: api.get_test_data(self.day),
-			description=f"test data for part {part}",
-		)
-		return self.process_data(lines)
-
-	def _load_test_solution(self, part: int) -> int:
-		filename = f"test_solution_{part}"
-
-		# Try local file
-		try:
-			lines = self._read_lines(filename)
-			if len(lines) != 1:
-				raise ValueError(f"{filename} must contain exactly one line, got {len(lines)}.")
-			try:
-				return int(lines[0].strip())
-			except ValueError:
-				return lines[0].strip()
-		except FileNotFoundError:
-			pass
-
-		# Fetch via API
-		try:
-			solution = api.get_test_solution(self.day, part)
-		except Exception as exc:
-			raise FileNotFoundError(f"Could not load test solution for part {part}.") from exc
-
-		self._write_text(filename, str(solution))
-		try:
-			return int(solution)
-		except ValueError:
-			return solution
-
-	# ----------------------------------------------------------------------
-	# Running tests and solutions
-	# ----------------------------------------------------------------------
-
-	def _run_test(self, part: int) -> None:
-		part_fn = getattr(self, f"part_{part}")
-		expected = self._load_test_solution(part)
-		data = self._load_test_data(part)
-
-		try:
-			if self.args_count == 1:
-				result = part_fn(data)
-			else:
-				result = part_fn(*data)
-		except NotImplementedError:
-			raise NotImplementedError(f"part_{part} is not implemented.")
-
-		if result is None:
-			raise AssertionError(f"part_{part} returned None.")
-		if result != expected:
-			raise AssertionError(f"Test for part {part} failed: expected {expected}, got {result}")
-
-	def _run_part(self, part: int):
-		data = self._load_input_data()
-		if self.args_count == 1:
-			return getattr(self, f"part_{part}")(data)
-		return getattr(self, f"part_{part}")(*data)
-
-	def run(self):
-		try:
-			solved = api.number_of_parts_solved(self.day)
-			can_submit = True
-		except Exception:
-			solved = 0
-			can_submit = False
-
-		for part in (1, 2):
-			# Test
-			try:
-				self._run_test(part)
-			except AssertionError as exc:
-				print(exc)
-				return
-			except Exception as exc:
-				raise RuntimeError(f"Unexpected error during testing part {part}") from exc
-
-			# Solve
-			try:
-				answer = self._run_part(part)
-				print(f"Part {part}: {answer}")
-			except Exception as exc:
-				raise RuntimeError(f"Could not run part {part}") from exc
-
-			# Submit
-			if can_submit and solved < part:
-				try:
-					api.submit_solution(self.day, part, answer)
-				except Exception as exc:
-					raise RuntimeError(f"Failed to submit solution for part {part}") from exc
+		for part in range(1, self.parts + 1):
+			self._run_tests(part)
+			lines = self._lines("input_data", lambda: api.get_input(self.day))
+			answer = self._solve(part, lines)
+			print(f"Part {part}: {answer}")
+			if part > already_solved:
+				api.submit_solution(self.day, part, answer)

@@ -2,7 +2,7 @@ import heapq
 import math
 from collections import deque
 
-import advent
+from advent_of_code import advent
 
 
 class Solver(advent.Advent):

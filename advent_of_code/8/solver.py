@@ -1,6 +1,6 @@
 from math import ceil
 
-import advent
+from advent_of_code import advent
 
 
 class Solver(advent.Advent):

@@ -1,10 +1,12 @@
 import heapq
 import math
 
-import advent
+from advent_of_code import advent
 
 
 class Solver(advent.Advent):
+	parts = 1
+
 	def process_data(self, data):
 		recursive, mundane = {}, {}
 		for line in [line.split("\n\n") for line in "\n".join(data).split("\n\n\n")]:

@@ -1,10 +1,13 @@
 from itertools import combinations
 
-import advent
+from advent_of_code import advent
 
 
 class Solver(advent.Advent):
-	test_data_paths = ["test_data_1", "test_data_2"]
+	tests = {
+		1: [("test_data_1", "test_solution_1")],
+		2: [("test_data_2", "test_solution_2")],
+	}
 
 	def process_data(self, data):
 		return {(r, c) for r, row in enumerate(data) for c, cell in enumerate(row) if cell == "#"}

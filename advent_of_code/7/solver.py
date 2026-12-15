@@ -1,5 +1,6 @@
-import advent
 import numpy as np
+
+from advent_of_code import advent
 
 
 class Solver(advent.Advent):

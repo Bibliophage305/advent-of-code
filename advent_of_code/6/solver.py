@@ -1,7 +1,7 @@
 from collections import defaultdict
 from math import isqrt
 
-import advent
+from advent_of_code import advent
 
 
 class Solver(advent.Advent):
