@@ -1,4 +1,6 @@
 import heapq
+import math
+from collections import deque
 
 import advent
 
@@ -31,68 +33,60 @@ class Solver(advent.Advent):
 			regions.append((graph, tuple(sorted(start_cells)), tuple(sorted(end_cells))))
 		return regions
 
-	def find_distances(self, graph, start_cells, end_cells):
-		distances = {}
-		for start_cell in start_cells:
-			visited = {start_cell: 0}
-			queue = [start_cell]
-			while queue:
-				current = queue.pop(0)
-				for neighbour in graph[current]:
-					if neighbour not in visited:
-						visited[neighbour] = visited[current] + 1
-						queue.append(neighbour)
-
-			for end_cell in end_cells:
-				if end_cell in visited:
-					distances[start_cell] = visited[end_cell]
-
+	def find_distances(self, graph, end_cells):
+		distances = dict.fromkeys(end_cells, 0)
+		queue = deque(end_cells)
+		while queue:
+			current = queue.popleft()
+			for neighbour in graph[current]:
+				if neighbour not in distances:
+					distances[neighbour] = distances[current] + 1
+					queue.append(neighbour)
 		return distances
 
 	def part_1(self, regions):
 		product = 1
 		for graph, start_cells, end_cells in regions:
-			distances = self.find_distances(graph, start_cells, end_cells)
-			product *= sum(distances.values())
+			distances = self.find_distances(graph, end_cells)
+			product *= sum(distances[cell] for cell in start_cells)
 		return product
 
 	def part_2(self, regions):
 		product = 1
 		for graph, start_cells, end_cells in regions:
-			seen, to_visit = (
-				set(),
-				[
-					(
-						max(self.find_distances(graph, start_cells, end_cells).values()),
-						0,
-						start_cells,
-					)
-				],
-			)
+			distances = self.find_distances(graph, end_cells)
+			moves = [
+				{
+					cell: (cell[0] + dr, cell[1] + dc)
+					if (cell[0] + dr, cell[1] + dc) in graph[cell]
+					else cell
+					for cell in graph
+				}
+				for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]
+			]
+			fewest_steps = {start_cells: 0}
+			to_visit = [(max(distances[cell] for cell in start_cells), 0, start_cells)]
 			while True:
 				_, steps_taken, curr = heapq.heappop(to_visit)
-				if curr in seen:
-					continue
-				seen.add(curr)
 				if curr == end_cells:
 					product *= steps_taken
 					break
-				for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
-					next_cells = []
-					for r, c in curr:
-						nr, nc = r + dr, c + dc
-						if (nr, nc) in graph[(r, c)]:
-							next_cells.append((nr, nc))
-						else:
-							next_cells.append((r, c))
+				if steps_taken > fewest_steps[curr]:
+					continue
+				for move in moves:
+					next_cells = tuple(sorted(move[cell] for cell in curr))
+					if (
+						len(set(next_cells)) < len(next_cells)
+						or fewest_steps.get(next_cells, math.inf) <= steps_taken + 1
+					):
+						continue
+					fewest_steps[next_cells] = steps_taken + 1
 					heapq.heappush(
 						to_visit,
 						(
-							max(self.find_distances(graph, next_cells, end_cells).values())
-							+ steps_taken
-							+ 1,
+							max(distances[cell] for cell in next_cells) + steps_taken + 1,
 							steps_taken + 1,
-							tuple(sorted(next_cells)),
+							next_cells,
 						),
 					)
 		return product
