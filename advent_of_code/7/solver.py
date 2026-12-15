@@ -60,6 +60,7 @@ class Solver(advent.Advent):
 					),
 					np.array(v_y),
 				)[0],
+				strict=False,
 			)
 		}
 

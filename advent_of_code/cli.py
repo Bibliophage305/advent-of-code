@@ -7,32 +7,30 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from advent_of_code.api import AOCError
-
-# from advent_of_code.constants import MAX_DAYS, YEAR
-from advent_of_code.config import configure
-
-config = configure()
-YEAR = config.year
-MAX_DAYS = config.max_days
+from advent_of_code.config import Config, configure
 
 ROOT = Path(__file__).parent
 
 
-def unlock_time(day: int) -> datetime:
-	return datetime(YEAR, 12, day, tzinfo=ZoneInfo("America/New_York"))
+def unlock_time(config: Config, day: int) -> datetime:
+	return datetime(config.year, 12, day, tzinfo=ZoneInfo("America/New_York"))
 
 
-def latest_unlocked_day() -> int:
-	unlocked = [day for day in range(1, MAX_DAYS + 1) if datetime.now(UTC) >= unlock_time(day)]
+def latest_unlocked_day(config: Config) -> int:
+	unlocked = [
+		day
+		for day in range(1, config.max_days + 1)
+		if datetime.now(UTC) >= unlock_time(config, day)
+	]
 	if not unlocked:
-		raise AOCError(f"Day 1 unlocks {unlock_time(1).astimezone():%a %d %b %H:%M}.")
+		raise AOCError(f"Day 1 unlocks {unlock_time(config, 1).astimezone():%a %d %b %H:%M}.")
 	return unlocked[-1]
 
 
-def create(day: int) -> None:
+def create(config: Config, day: int) -> None:
 	solver_path = ROOT / str(day) / "solver.py"
-	if datetime.now(UTC) < unlock_time(day):
-		raise AOCError(f"Day {day} unlocks {unlock_time(day).astimezone():%a %d %b %H:%M}.")
+	if datetime.now(UTC) < unlock_time(config, day):
+		raise AOCError(f"Day {day} unlocks {unlock_time(config, day).astimezone():%a %d %b %H:%M}.")
 	if solver_path.exists():
 		raise AOCError(f"{solver_path} already exists.")
 	solver_path.parent.mkdir(exist_ok=True)
@@ -40,13 +38,13 @@ def create(day: int) -> None:
 	print(f"Created {solver_path}")
 
 
-def run(config, day: int) -> None:
+def run(config: Config, day: int) -> None:
 	if not (ROOT / str(day) / "solver.py").exists():
 		raise AOCError(f"Day {day} hasn't been created yet.")
 	importlib.import_module(f"advent_of_code.{day}.solver").Solver(day).run(config)
 
 
-def run_all(config) -> None:
+def run_all(config: Config) -> None:
 	for day in range(1, config.max_days + 1):
 		if (ROOT / str(day) / "solver.py").exists():
 			print(f"Day {day}")
@@ -62,7 +60,7 @@ def main() -> None:
 
 	parser = argparse.ArgumentParser(prog="aoc")
 	commands = parser.add_subparsers(dest="command", required=True)
-	days = range(1, MAX_DAYS + 1)
+	days = range(1, config.max_days + 1)
 	for name in ("create", "run"):
 		command = commands.add_parser(name)
 		command.add_argument("day", nargs="?", type=int, choices=days, metavar="day")
@@ -73,6 +71,8 @@ def main() -> None:
 		if args.command == "run" and args.all:
 			run_all(config)
 		else:
-			{"create": create, "run": run}[args.command](config, args.day or latest_unlocked_day())
+			{"create": create, "run": run}[args.command](
+				config, args.day or latest_unlocked_day(config)
+			)
 	except AOCError as error:
 		sys.exit(error)

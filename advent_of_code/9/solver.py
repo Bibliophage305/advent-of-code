@@ -268,7 +268,7 @@ class Solver(advent.Advent):
 	def probe(self):
 		todo = set(range(self.cell_count))
 		while todo:
-			for m, e in self.adjacent[todo.pop()]:
+			for _, e in self.adjacent[todo.pop()]:
 				if self.edge_state[e] != 0:
 					continue
 				mark = len(self.undo_log)
@@ -364,7 +364,7 @@ class Solver(advent.Advent):
 				else:
 					dirs[u].add("D")
 					dirs[v].add("U")
-		return {cell: PIPE_FOR[frozenset(d)] for cell, d in zip(self.cell_list, dirs)}
+		return {cell: PIPE_FOR[frozenset(d)] for cell, d in zip(self.cell_list, dirs, strict=False)}
 
 	def part_1(self, grid):
 		self.fill_with_certain(grid)

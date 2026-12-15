@@ -3,11 +3,14 @@ from functools import cache
 import requests
 from bs4 import BeautifulSoup
 
+from advent_of_code.config import Config
+
+
 class AOCError(RuntimeError):
 	"""Raised when Advent of Code can't be reached, parsed, or rejects an answer."""
 
 
-def _fetch(config, day: int, *path: str, data: dict[str, int | str] | None = None) -> str:
+def _fetch(config: Config, day: int, *path: str, data: dict[str, int | str] | None = None) -> str:
 	if not config.token:
 		raise AOCError("Missing TOKEN environment variable (session cookie).")
 	url = "/".join((f"https://adventofcode.com/{config.year}/day/{day}", *path))
@@ -22,18 +25,18 @@ def _fetch(config, day: int, *path: str, data: dict[str, int | str] | None = Non
 
 
 @cache
-def _day_page(config, day: int) -> BeautifulSoup:
+def _day_page(config: Config, day: int) -> BeautifulSoup:
 	return BeautifulSoup(_fetch(config, day), "html.parser")
 
 
-def get_input(config, day: int) -> str:
+def get_input(config: Config, day: int) -> str:
 	puzzle_input = _fetch(config, day, "input").strip("\n")
 	if not puzzle_input:
 		raise AOCError(f"Day {day} returned empty puzzle input.")
 	return puzzle_input
 
 
-def get_test_data(config, day: int) -> str:
+def get_test_data(config: Config, day: int) -> str:
 	"""Largest code block in the first article."""
 	article = _day_page(config, day).find("article")
 	code_blocks = article.find_all("code") if article else []
@@ -42,7 +45,7 @@ def get_test_data(config, day: int) -> str:
 	return max(code_blocks, key=lambda block: len(block.get_text())).get_text().strip("\n")
 
 
-def get_test_solution(config, day: int, part: int) -> str:
+def get_test_solution(config: Config, day: int, part: int) -> str:
 	"""Last emphasised code in the part's article, e.g. <code><em>42</em></code>."""
 	articles = _day_page(config, day).find_all("article")
 	if part > len(articles):
@@ -53,7 +56,7 @@ def get_test_solution(config, day: int, part: int) -> str:
 	return emphasised[-1].get_text(strip=True)
 
 
-def number_of_parts_solved(config, day: int) -> int:
+def number_of_parts_solved(config: Config, day: int) -> int:
 	form = _day_page(config, day).find("form", action=f"{day}/answer")
 	if not form:
 		return 2
@@ -63,7 +66,7 @@ def number_of_parts_solved(config, day: int) -> int:
 	return int(level["value"]) - 1
 
 
-def submit_solution(config, day: int, part: int, answer: int | str) -> None:
+def submit_solution(config: Config, day: int, part: int, answer: int | str) -> None:
 	html = _fetch(config, day, "answer", data={"level": part, "answer": answer})
 	_day_page.cache_clear()
 	article = BeautifulSoup(html, "html.parser").find("article")

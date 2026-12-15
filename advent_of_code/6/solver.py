@@ -43,7 +43,9 @@ class Solver(advent.Advent):
 	def part_2(self, square):
 		candidates = []
 		for _ in range(4):
-			square = [list(row) for row in zip(*square[::-1])]  # Rotate 90 degrees clockwise
+			square = [
+				list(row) for row in zip(*square[::-1], strict=False)
+			]  # Rotate 90 degrees clockwise
 			candidates.append(self.square_to_locations(square))
 			candidates.append(self.square_to_locations(square[::-1]))
 

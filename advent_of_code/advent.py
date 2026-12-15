@@ -36,8 +36,12 @@ class Advent:
 
 	def _run_tests(self, config, part: int) -> None:
 		for data_file, solution_file in self.tests[part]:
-			expected = self._lines(solution_file, lambda: api.get_test_solution(config, self.day, part))[0]
-			actual = self._solve(part, self._lines(data_file, lambda: api.get_test_data(config, self.day)))
+			expected = self._lines(
+				solution_file, lambda: api.get_test_solution(config, self.day, part)
+			)[0]
+			actual = self._solve(
+				part, self._lines(data_file, lambda: api.get_test_data(config, self.day))
+			)
 			if str(actual) != expected.strip():
 				raise AOCError(f"Part {part} failed {data_file}: expected {expected}, got {actual}")
 
